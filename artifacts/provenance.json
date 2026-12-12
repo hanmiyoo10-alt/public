@@ -4,14 +4,14 @@
   "authority": "DERIVED_PUBLICATION_ONLY",
   "sourceRepository": "hanmiyoo10-alt/-",
   "sourceRefs": {
-    "main": "99ab3762401c1b7bfd9eb5465714ed75654ab5a7",
+    "main": "dfe5cd898afaac4c03e7e56c6f70ec6f26a30b90",
     "release-simcore": "678a4e1ae06bccbe87e1865eaf56d790bd87acc0",
     "release-usage-dashboard": "33305c711c62997d55e6c7f1ac96a1756e2e12f3"
   },
   "files": [
     {
       "sourceRef": "main",
-      "sourceCommit": "99ab3762401c1b7bfd9eb5465714ed75654ab5a7",
+      "sourceCommit": "dfe5cd898afaac4c03e7e56c6f70ec6f26a30b90",
       "sourcePath": "local/termux/00-update-local-stack",
       "publicPath": "artifacts/termux/00-update-local-stack",
       "mode": "100644",
@@ -20,12 +20,12 @@
     },
     {
       "sourceRef": "main",
-      "sourceCommit": "99ab3762401c1b7bfd9eb5465714ed75654ab5a7",
+      "sourceCommit": "dfe5cd898afaac4c03e7e56c6f70ec6f26a30b90",
       "sourcePath": "local/termux/10-start-local-stack",
       "publicPath": "artifacts/termux/10-start-local-stack",
       "mode": "100755",
-      "size": 5310,
-      "sha256": "80e70007d4dc9ed0611adcf79eee27e639c9711139db33780ccb83fb42dea9c0"
+      "size": 3534,
+      "sha256": "9b63c4ce7a7233800ef7b3237dc02a4166784cb4b006e90b6b47ec73799ade6b"
     },
     {
       "sourceRef": "release-simcore",
