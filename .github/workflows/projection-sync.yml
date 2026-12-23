@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   actions: write
+  discussions: write
 
 concurrency:
   group: public-projection-sync
@@ -18,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout public facade
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -32,7 +33,9 @@ jobs:
           install -d -m 700 "$HOME/.ssh"
           umask 077
           printf '%s\n' "$CANONICAL_PROJECTION_SSH_KEY" > "$HOME/.ssh/canonical_projection"
-          curl -fsSL https://api.github.com/meta             | jq -r '.ssh_keys[] | "github.com " + .'             > "$HOME/.ssh/known_hosts"
+          curl -fsSL https://api.github.com/meta \
+            | jq -r '.ssh_keys[] | "github.com " + .' \
+            > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/known_hosts"
 
       - name: Fetch bounded canonical refs
@@ -44,7 +47,11 @@ jobs:
           rm -rf "$RUNNER_TEMP/canonical"
           git init "$RUNNER_TEMP/canonical"
           git -C "$RUNNER_TEMP/canonical" remote add origin git@github.com:hanmiyoo10-alt/-.git
-          git -C "$RUNNER_TEMP/canonical" fetch             --no-tags --filter=blob:none --depth=1 origin             '+refs/heads/main:refs/remotes/origin/main'             '+refs/heads/release-simcore:refs/remotes/origin/release-simcore'             '+refs/heads/release-usage-dashboard:refs/remotes/origin/release-usage-dashboard'
+          git -C "$RUNNER_TEMP/canonical" fetch \
+            --no-tags --filter=blob:none --depth=1 origin \
+            '+refs/heads/main:refs/remotes/origin/main' \
+            '+refs/heads/release-simcore:refs/remotes/origin/release-simcore' \
+            '+refs/heads/release-usage-dashboard:refs/remotes/origin/release-usage-dashboard'
 
       - name: Materialize exact allowlist projection
         shell: bash
@@ -52,7 +59,9 @@ jobs:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/canonical_projection -o IdentitiesOnly=yes -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes
         run: |
           set -euo pipefail
-          node tools/project.mjs             --canonical-dir "$RUNNER_TEMP/canonical"             --repo-dir "$GITHUB_WORKSPACE"
+          node tools/project.mjs \
+            --canonical-dir "$RUNNER_TEMP/canonical" \
+            --repo-dir "$GITHUB_WORKSPACE"
           node tools/validate.mjs
 
       - name: Commit generated projection when changed
@@ -89,6 +98,82 @@ jobs:
             "repos/${GITHUB_REPOSITORY}/actions/workflows/codeql.yml/dispatches" \
             -f ref=main
           echo "CODEQL_WAKE_DISPATCHED:$OBSERVED_SHA"
+
+      - name: Announce changed projection in Discussions
+        if: steps.publish.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_SHA: ${{ steps.publish.outputs.published_sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const [owner, name] = repo.split('/');
+          const sha = process.env.PUBLISHED_SHA;
+          const shortSha = sha.slice(0, 8);
+          const prov = JSON.parse(fs.readFileSync('artifacts/provenance.json', 'utf8'));
+
+          const metaRaw = execFileSync('gh', [
+            'api', 'graphql',
+            '-F', `owner=${owner}`,
+            '-F', `name=${name}`,
+            '-f', 'query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){id hasDiscussionsEnabled discussionCategories(first:20){nodes{id slug name}}}}'
+          ], { encoding: 'utf8' });
+          const repoData = JSON.parse(metaRaw).data.repository;
+          if (!repoData.hasDiscussionsEnabled) {
+            console.log('DISCUSSIONS_DISABLED_SKIP');
+            process.exit(0);
+          }
+          const cat = repoData.discussionCategories.nodes.find((c) => c.slug === 'announcements')
+            || repoData.discussionCategories.nodes[0];
+          if (!cat) {
+            console.log('NO_DISCUSSION_CATEGORY_SKIP');
+            process.exit(0);
+          }
+
+          const refLines = Object.entries(prov.sourceRefs || {})
+            .map(([k, v]) => `- \`${k}\`: \`${String(v).slice(0, 12)}\``)
+            .join('\n');
+          const fileRows = (prov.files || [])
+            .map((f) => `| \`${f.publicPath}\` | \`${f.sourceRef}\` | ${f.size} B | \`${String(f.sha256).slice(0, 12)}\` |`)
+            .join('\n');
+
+          const dateTag = new Date().toISOString().slice(0, 10);
+          const title = `[Projection Sync] ${dateTag} (${shortSha})`;
+          const body = [
+            `Automated public projection sync published commit \`${sha}\`.`,
+            '',
+            `- Live dashboard: https://${owner}.github.io/${name}/`,
+            `- Commit: https://github.com/${repo}/commit/${sha}`,
+            `- Provenance: https://github.com/${repo}/blob/main/artifacts/provenance.json`,
+            '',
+            '### Canonical Source Refs',
+            refLines,
+            '',
+            '### Projected Artifacts',
+            '| Artifact | Source Ref | Size | SHA-256 (prefix) |',
+            '| --- | --- | ---: | --- |',
+            fileRows,
+            '',
+            '_Automated announcement from `projection-sync.yml`._'
+          ].join('\n');
+
+          const createdRaw = execFileSync('gh', [
+            'api', 'graphql',
+            '-F', `repositoryId=${repoData.id}`,
+            '-F', `categoryId=${cat.id}`,
+            '-F', `title=${title}`,
+            '-F', `body=${body}`,
+            '-f', 'query=mutation($repositoryId:ID!,$categoryId:ID!,$title:String!,$body:String!){createDiscussion(input:{repositoryId:$repositoryId,categoryId:$categoryId,title:$title,body:$body}){discussion{number url}}}'
+          ], { encoding: 'utf8' });
+          const disc = JSON.parse(createdRaw).data.createDiscussion.discussion;
+          console.log(`ANNOUNCEMENT_CREATED:#${disc.number}:${disc.url}`);
+          NODE
 
       - name: Remove canonical read key
         if: always()
