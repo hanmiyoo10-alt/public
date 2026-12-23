@@ -3,27 +3,666 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Public Capability Plane</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Public Capability Plane — Live Provenance</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.6; }
-    code { background: #f2f2f2; padding: .15rem .35rem; border-radius: .3rem; }
-    .box { border: 1px solid #ddd; border-radius: .75rem; padding: 1rem 1.25rem; }
+    :root {
+      --bg-light: #f8fafc;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #111827;
+      --surface-alt-light: #f1f5f9;
+      --surface-alt-dark: #1e293b;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #475569;
+      --muted-dark: #94a3b8;
+      --border-light: #cbd5e1;
+      --border-dark: #334155;
+      --accent-light: #1d4ed8;
+      --accent-dark: #60a5fa;
+      --accent-soft-light: #dbeafe;
+      --accent-soft-dark: #1e3a5f;
+      --ok-light: #15803d;
+      --ok-dark: #4ade80;
+      --err-light: #b91c1c;
+      --err-dark: #f87171;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --border: var(--border-light);
+      --accent: var(--accent-light);
+      --accent-soft: var(--accent-soft-light);
+      --ok: var(--ok-light);
+      --err: var(--err-light);
+
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --border: var(--border-dark);
+        --accent: var(--accent-dark);
+        --accent-soft: var(--accent-soft-dark);
+        --ok: var(--ok-dark);
+        --err: var(--err-dark);
+      }
+    }
+
+    @supports (color: light-dark(white, black)) {
+      :root {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --accent: light-dark(var(--accent-light), var(--accent-dark));
+        --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --err: light-dark(var(--err-light), var(--err-dark));
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    main {
+      max-inline-size: 1080px;
+      margin-inline: auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem 1.5rem;
+      margin-block-end: 1.5rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      margin: 2rem 0 0.75rem;
+      font-size: 1.15rem;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 2px;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    .table-wrapper:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+      font-size: 0.92rem;
+    }
+
+    .notice {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-inline-start: 4px solid var(--accent);
+      border-radius: 0.75rem;
+      padding: 1rem 1.25rem;
+      margin-block-end: 1.5rem;
+    }
+
+    .notice p { margin: 0.35rem 0; }
+    .notice p:first-child { margin-block-start: 0; }
+    .notice p:last-child { margin-block-end: 0; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+      margin-block-end: 1.75rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.9rem 1rem;
+    }
+
+    .card-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-block-end: 0.25rem;
+    }
+
+    .card-value {
+      font-weight: 600;
+      font-size: 0.95rem;
+      word-break: break-word;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      background: var(--surface-alt);
+      padding: 0.12rem 0.35rem;
+      border-radius: 0.3rem;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .status-line {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-block: 0.25rem 0.75rem;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(560px, 75vh);
+      container-type: inline-size;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.9rem;
+      --label-2: "Source Ref";
+      --label-3: "Commit";
+      --label-4: "Size";
+      --label-5: "SHA-256";
+      --label-6: "Links";
+    }
+
+    caption {
+      text-align: start;
+      padding: 0.85rem 1rem 0.5rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-alt);
+    }
+
+    th, td {
+      text-align: start;
+      padding: 0.65rem 0.85rem;
+      border-block-end: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    thead th {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody tr:last-child th,
+    tbody tr:last-child td {
+      border-block-end: 0;
+    }
+
+    .sha-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      white-space: nowrap;
+    }
+
+    .sha-value {
+      max-inline-size: 13ch;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: inline-block;
+      vertical-align: bottom;
+    }
+
+    .copy {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .copy-button {
+      min-inline-size: 28px;
+      min-block-size: 28px;
+      padding: 0.2rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 0.4rem;
+      background: var(--surface-alt);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .copy-button:hover { border-color: var(--accent); }
+    .copy-button[data-copied] { border-color: var(--ok); color: var(--ok); }
+    .copy-button[data-failed] { border-color: var(--err); color: var(--err); }
+
+    .tip {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--ok);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+
+    .copy-button[data-copied] + .tip { opacity: 1; color: var(--ok); }
+    .copy-button[data-failed] + .tip { opacity: 1; color: var(--err); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tip { transition: none; }
+    }
+
+    .links-cell {
+      display: inline-flex;
+      gap: 0.65rem;
+      white-space: nowrap;
+    }
+
+    .capabilities {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      list-style: none;
+      padding: 0;
+      margin: 0.5rem 0 0;
+    }
+
+    .capabilities li {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    @container (width < 680px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tbody {
+        padding: 0.5rem;
+      }
+
+      tr {
+        border: 1px solid var(--border);
+        border-radius: 0.6rem;
+        margin-block-end: 0.85rem;
+        overflow: hidden;
+      }
+
+      tr:last-child {
+        margin-block-end: 0;
+      }
+
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+        background: var(--surface-alt);
+        white-space: normal;
+        word-break: break-all;
+      }
+
+      td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-block-end: 1px solid var(--border);
+      }
+
+      td::before {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--muted);
+        flex: none;
+      }
+
+      td:nth-child(2)::before { content: var(--label-2); }
+      td:nth-child(3)::before { content: var(--label-3); }
+      td:nth-child(4)::before { content: var(--label-4); }
+      td:nth-child(5)::before { content: var(--label-5); }
+      td:nth-child(6)::before { content: var(--label-6); }
+    }
   </style>
 </head>
 <body>
-  <h1>Public Capability Plane</h1>
-  <div class="box">
-    <p>This is a derived public projection of an intentionally private canonical repository.</p>
-    <p>Only already-public, explicitly allowlisted artifacts are projected here. This repository is not release or production authority.</p>
-  </div>
-  <h2>Capabilities</h2>
-  <ul>
-    <li>public GitHub-hosted CI</li>
-    <li>CodeQL code scanning</li>
-    <li>dependency review</li>
-    <li>artifact attestations</li>
-    <li>GitHub Pages and public collaboration surfaces</li>
-  </ul>
-  <p>Machine provenance for the current projection is published as <code>provenance.json</code> on this site and as <code>artifacts/provenance.json</code> in the repository.</p>
+  <main>
+    <header>
+      <h1>Public Capability Plane</h1>
+      <nav aria-label="Repository links">
+        <a href="https://github.com/hanmiyoo10-alt/public">Repository</a>
+        <a href="https://github.com/hanmiyoo10-alt/public/discussions/categories/announcements">Announcements</a>
+        <a href="./provenance.json">provenance.json</a>
+      </nav>
+    </header>
+
+    <section class="notice" aria-label="Projection authority notice">
+      <p><strong>Derived Publication Only:</strong> This site is an automated public projection of an intentionally private canonical repository.</p>
+      <p>Only explicitly allowlisted, public-safe artifacts are mirrored here. This repository is not release or production authority.</p>
+    </section>
+
+    <section aria-labelledby="refs-heading">
+      <h2 id="refs-heading">Canonical Source Refs</h2>
+      <div id="refs-grid" class="meta-grid">
+        <div class="card">
+          <div class="card-label">Status</div>
+          <div class="card-value">Loading live provenance…</div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="artifacts-heading">
+      <h2 id="artifacts-heading">Projected Artifacts</h2>
+      <p id="artifacts-status" class="status-line">Fetching <code>./provenance.json</code>…</p>
+      <div tabindex="0" role="region" aria-labelledby="artifacts-caption" class="table-wrapper">
+        <table>
+          <caption id="artifacts-caption">Allowlisted public artifacts and SHA-256 digests</caption>
+          <thead>
+            <tr>
+              <th scope="col">Artifact</th>
+              <th scope="col">Source Ref</th>
+              <th scope="col">Commit</th>
+              <th scope="col">Size</th>
+              <th scope="col">SHA-256</th>
+              <th scope="col">Links</th>
+            </tr>
+          </thead>
+          <tbody id="artifacts-body">
+            <tr>
+              <th scope="row">Loading…</th>
+              <td colspan="5">Waiting for <code>provenance.json</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <noscript>
+        <p class="status-line">JavaScript is disabled. Inspect machine provenance directly at <a href="./provenance.json"><code>./provenance.json</code></a>.</p>
+      </noscript>
+    </section>
+
+    <section aria-labelledby="capabilities-heading">
+      <h2 id="capabilities-heading">Enabled Public Capabilities</h2>
+      <ul class="capabilities">
+        <li>Public GitHub-hosted CI</li>
+        <li>CodeQL Code Scanning</li>
+        <li>Dependency Review</li>
+        <li>Artifact Attestations</li>
+        <li>GitHub Pages</li>
+        <li>Automated Announcements</li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const REPO = 'hanmiyoo10-alt/public';
+      const timers = new WeakMap();
+      let lastMessage = '';
+
+      function formatBytes(bytes) {
+        if (typeof bytes !== 'number' || Number.isNaN(bytes)) return '—';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function report(button, ok) {
+        const tip = button.nextElementSibling;
+        if (!tip) return;
+        clearTimeout(timers.get(button));
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        let message = ok ? 'Copied' : 'Copy failed';
+        if (message === lastMessage) message += '\u00A0';
+        lastMessage = message;
+        tip.textContent = '';
+        void button.offsetWidth;
+        button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+        requestAnimationFrame(() => { tip.textContent = message; });
+        timers.set(button, setTimeout(() => {
+          button.removeAttribute('data-copied');
+          button.removeAttribute('data-failed');
+          tip.textContent = '';
+        }, 2000));
+      }
+
+      async function copyTarget(button, target) {
+        const text = (target.dataset.fullValue || target.textContent || '').trim();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          report(button, true);
+        } catch {
+          report(button, false);
+        }
+      }
+
+      if ('CommandEvent' in window) {
+        document.addEventListener('command', (event) => {
+          if (event.command === '--copy' && event.source && event.target) {
+            copyTarget(event.source, event.target);
+          }
+        }, true);
+      } else {
+        document.addEventListener('click', (event) => {
+          if (event.defaultPrevented) return;
+          const button = event.target.closest('button[command="--copy"]');
+          if (!button) return;
+          const targetId = button.getAttribute('commandfor');
+          const target = targetId ? document.getElementById(targetId) : null;
+          if (target) copyTarget(button, target);
+        });
+      }
+
+      function renderRefs(data) {
+        const grid = document.getElementById('refs-grid');
+        grid.replaceChildren();
+
+        const metaCard = document.createElement('div');
+        metaCard.className = 'card';
+        const metaLabel = document.createElement('div');
+        metaLabel.className = 'card-label';
+        metaLabel.textContent = 'Projection';
+        const metaVal = document.createElement('div');
+        metaVal.className = 'card-value';
+        metaVal.textContent = `v${data.projectionVersion || '?'} (schema ${data.schemaVersion || '?'}) · ${(data.files || []).length} artifacts`;
+        metaCard.append(metaLabel, metaVal);
+        grid.append(metaCard);
+
+        const refs = data.sourceRefs || {};
+        for (const [refName, commit] of Object.entries(refs)) {
+          const card = document.createElement('div');
+          card.className = 'card';
+          const label = document.createElement('div');
+          label.className = 'card-label';
+          label.textContent = refName;
+          const value = document.createElement('div');
+          value.className = 'card-value';
+          const code = document.createElement('code');
+          code.textContent = String(commit).slice(0, 12);
+          code.title = String(commit);
+          value.append(code);
+          card.append(label, value);
+          grid.append(card);
+        }
+      }
+
+      function renderTable(data) {
+        const tbody = document.getElementById('artifacts-body');
+        const status = document.getElementById('artifacts-status');
+        const files = Array.isArray(data.files) ? data.files : [];
+        tbody.replaceChildren();
+
+        if (files.length === 0) {
+          status.textContent = 'No projected artifacts found in provenance.json.';
+          return;
+        }
+
+        const totalBytes = files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+        status.textContent = `Showing ${files.length} verified artifacts (${formatBytes(totalBytes)} total) from ${data.sourceRepository || 'canonical repo'}.`;
+
+        files.forEach((file, index) => {
+          const tr = document.createElement('tr');
+          const safePath = String(file.publicPath || '');
+          const sha = String(file.sha256 || '');
+          const shortCommit = String(file.sourceCommit || '').slice(0, 10);
+          const shaId = `sha-${index}`;
+
+          const th = document.createElement('th');
+          th.scope = 'row';
+          const pathCode = document.createElement('code');
+          pathCode.textContent = safePath.replace(/^artifacts\//, '');
+          pathCode.title = safePath;
+          th.append(pathCode);
+
+          const refTd = document.createElement('td');
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.textContent = String(file.sourceRef || '');
+          refTd.append(badge);
+
+          const commitTd = document.createElement('td');
+          const commitCode = document.createElement('code');
+          commitCode.textContent = shortCommit;
+          commitCode.title = String(file.sourceCommit || '');
+          commitTd.append(commitCode);
+
+          const sizeTd = document.createElement('td');
+          sizeTd.textContent = formatBytes(Number(file.size));
+
+          const shaTd = document.createElement('td');
+          const shaWrap = document.createElement('span');
+          shaWrap.className = 'sha-cell';
+          const shaCode = document.createElement('code');
+          shaCode.id = shaId;
+          shaCode.className = 'sha-value';
+          shaCode.textContent = sha.slice(0, 12);
+          shaCode.title = sha;
+          shaCode.dataset.fullValue = sha;
+
+          const copyWrap = document.createElement('span');
+          copyWrap.className = 'copy';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'copy-button';
+          copyBtn.setAttribute('command', '--copy');
+          copyBtn.setAttribute('commandfor', shaId);
+          copyBtn.setAttribute('aria-label', `Copy SHA-256 for ${safePath}`);
+          copyBtn.textContent = 'Copy';
+          const tip = document.createElement('span');
+          tip.className = 'tip';
+          tip.setAttribute('role', 'status');
+          copyWrap.append(copyBtn, tip);
+          shaWrap.append(shaCode, copyWrap);
+          shaTd.append(shaWrap);
+
+          const linksTd = document.createElement('td');
+          const linksWrap = document.createElement('span');
+          linksWrap.className = 'links-cell';
+          const encodedPath = safePath.split('/').map(encodeURIComponent).join('/');
+          const blobLink = document.createElement('a');
+          blobLink.href = `https://github.com/${REPO}/blob/main/${encodedPath}`;
+          blobLink.textContent = 'Blob';
+          const rawLink = document.createElement('a');
+          rawLink.href = `https://raw.githubusercontent.com/${REPO}/main/${encodedPath}`;
+          rawLink.textContent = 'Raw';
+          linksWrap.append(blobLink, rawLink);
+          linksTd.append(linksWrap);
+
+          tr.append(th, refTd, commitTd, sizeTd, shaTd, linksTd);
+          tbody.append(tr);
+        });
+      }
+
+      fetch('./provenance.json', { cache: 'no-cache' })
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .then((data) => {
+          renderRefs(data);
+          renderTable(data);
+        })
+        .catch((err) => {
+          const status = document.getElementById('artifacts-status');
+          status.textContent = `Could not load ./provenance.json (${err.message}).`;
+          const tbody = document.getElementById('artifacts-body');
+          tbody.replaceChildren();
+        });
+    })();
+  </script>
 </body>
 </html>
