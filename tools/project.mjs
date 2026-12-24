@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 
-const SOURCE_REPO = 'hanmiyoo10-alt/-';
+const SOURCE_REPO = 'hanmiyoo10-alt/nyang';
 const POLICY_FILE = 'public-projection-policy.json';
 const SHA_RE = /^[0-9a-f]{40}$/;
 

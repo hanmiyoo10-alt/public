@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "projectionVersion": "1.0.0",
   "authority": "DERIVED_PUBLICATION_ONLY",
-  "sourceRepository": "hanmiyoo10-alt/-",
+  "sourceRepository": "hanmiyoo10-alt/nyang",
   "sourceRefs": {
     "main": "c8a549932dbc1505b4b50d9e6bc28b996a356ab5",
     "release-simcore": "678a4e1ae06bccbe87e1865eaf56d790bd87acc0",

@@ -65,7 +65,7 @@ function scanSecrets() {
 async function main() {
   const policy = loadJson(POLICY_PATH);
   const provenance = loadJson(PROVENANCE_PATH);
-  if (policy.schemaVersion !== 1 || policy.sourceRepository !== 'hanmiyoo10-alt/-'
+  if (policy.schemaVersion !== 1 || policy.sourceRepository !== 'hanmiyoo10-alt/nyang'
       || policy.authority !== 'DERIVED_PUBLICATION_ONLY' || !Array.isArray(policy.entries)) {
     fail('POLICY_INVALID');
   }
