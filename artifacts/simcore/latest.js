@@ -1,6 +1,6 @@
 //@name simcore
 //@api 3.0
-//@version 0.70.13
+//@version 0.70.14
 //@display-name SimCore
 //@update-url https://update.myang.link/simcore/latest.js
 //@link https://github.com/hanmiyoo10-alt/-/tree/main/plugins/simcore SimCore Update Channel
@@ -30,6 +30,12 @@
 // - Prompt: cache-aware runtime prompt compilation/serialization only; does not own semantic state
 // - Session: thin orchestrator; delegates prompt serialization to Prompt
 // - OPS: performance helpers/diagnostic formatting only
+//
+// v0.70.14 Prompt & Evidence Shackle Diet:
+// - Slims Current Task Primacy in compileStableContract() to one anti-format-replay guard (do_not_replay_completed_prior_special_format_or_task_unless_requested=1) while preserving conflicting-fact safety and removing prior_assistant_output demotion
+// - Updates Mode C evidence fencing to prefer concretized assistant output (SOURCE_ONLY) and eliminates raw-user-input-only ROOT_ONLY fallback highlighting (UNFENCED when assistant output cannot be safely fenced)
+// - Compresses Mode B open-broadcast end guard (7 -> 2 lines) while keeping anti-premature-ending authority intact, and trims redundant prompt repetition across timeline, broadcast airtime, B_END shape and recurrence blocks
+// - Advances PROMPT_COMPILER_VERSION 5 -> 6; preserves module topology, require graph, storage/state schemas, Structure validation, runtime-cache, update URL and latest/install byte identity
 //
 // v0.70.13 Community Output Source Primacy:
 // - Shifts Mode C (Short-C and chained Mode C after Mode A/B) community reaction guidance so concretized assistant output (CURRENT_SOURCE_EVIDENCE / current lineage rendered output) is the primary reaction source instead of raw user-input phrasing
@@ -789,7 +795,7 @@
 // - Per-platform-family reaction history remains shared across B/C
 // - <Knowledge> remains the final output block after all COMMUNITY blocks
 
-const SIMCORE_RUNTIME_VERSION = '0.70.13';
+const SIMCORE_RUNTIME_VERSION = '0.70.14';
 const SIMCORE_LOG_PREFIX = `[simcore/v${SIMCORE_RUNTIME_VERSION}]`;
 
 const SimCore = (() => {
@@ -1985,26 +1991,16 @@ function inspectAndFence(requestMessages, chatMessages, pending, sendIndex, getT
   const sourceDelta = smallDelta(sourceShape).delta;
   const rows = Array.isArray(requestMessages) ? requestMessages : [];
 
-  if (!rootBoundarySafe(rootShape)) {
-    const rootFence = fenceProbe('SKIPPED', 'unsafe-root-boundary', rootShape, rootDelta);
-    const sourceFence = fenceProbe('SKIPPED', 'root-boundary-required', sourceShape, sourceDelta);
-    return { mapping, mode: 'UNFENCED', rootFence, sourceFence, fence: rootFence };
-  }
-
-  const rootFence = applyWholeMessageFence(rows, rootShape, ROOT_FENCE_OPEN, ROOT_FENCE_CLOSE, rootDelta);
-  if (rootFence.status !== 'APPLIED') {
-    const sourceFence = fenceProbe('SKIPPED', 'root-fence-required', sourceShape, sourceDelta);
-    return { mapping, mode: 'UNFENCED', rootFence, sourceFence, fence: rootFence };
-  }
-
   if (!sourceBoundarySafe(sourceShape)) {
     const sourceFence = fenceProbe('SKIPPED', 'unsafe-source-boundary', sourceShape, sourceDelta);
-    return { mapping, mode: 'ROOT_ONLY', rootFence, sourceFence, fence: rootFence };
+    const rootFence = fenceProbe('SKIPPED', 'no-root-only-highlight', rootShape, rootDelta);
+    return { mapping, mode: 'UNFENCED', rootFence, sourceFence, fence: sourceFence };
   }
 
   const sourceFence = applyWholeMessageFence(rows, sourceShape, FENCE_OPEN, FENCE_CLOSE, sourceDelta);
-  const mode = sourceFence.status === 'APPLIED' ? 'DUAL' : 'ROOT_ONLY';
-  return { mapping, mode, rootFence, sourceFence, fence: sourceFence.status === 'APPLIED' ? sourceFence : rootFence };
+  const rootFence = fenceProbe('SKIPPED', 'source-primary-preferred', rootShape, rootDelta);
+  const mode = sourceFence.status === 'APPLIED' ? 'SOURCE_ONLY' : 'UNFENCED';
+  return { mapping, mode, rootFence, sourceFence, fence: sourceFence };
 }
 
 module.exports = {
@@ -4506,7 +4502,7 @@ const lifecycle = require('./lifecycle');
 const time = require('./time');
 const recurrence = require('./recurrence');
 
-const PROMPT_COMPILER_VERSION = 5;
+const PROMPT_COMPILER_VERSION = 6;
 
 function compileStableContract() {
   return [
@@ -4516,9 +4512,7 @@ function compileStableContract() {
     'period_continuity=when_comparing_successive_periods_previous_terminal_state_is_next_baseline',
     'do_not_replay_completed_prior_period_transition_as_current_period_transition=1',
     'current_input_explicit_current_event_facts=authoritative_over_conflicting_prior_event_versions',
-    'current_input_task=primary_generation_authority',
-    'prior_assistant_output=continuity_reference_context_not_current_task_authority',
-    'do_not_replay_completed_prior_response_frame_or_task_unless_current_input_explicitly_requests_continuation_recap_comparison_or_reuse=1',
+    'do_not_replay_completed_prior_special_format_or_task_unless_requested=1',
     'reference_sources=character_card+currently_exposed_lore_if_present',
     'character_world_facts_use_reference_sources=1',
     'knowledge_required=1',
@@ -4573,36 +4567,21 @@ function compileConditionalGuidance(s, p, communityExpected) {
   const lines = [];
   const endAuthority = broadcastEndAuthority(s, p);
   if (endAuthority.authority === 'DENIED') {
-    lines.push('broadcast_session_state=OPEN');
-    lines.push('broadcast_end_authority=DENIED');
-    lines.push('episode_end_authority=DENIED');
-    lines.push('broadcast_end_requires_explicit_B_END_lifecycle=1');
-    lines.push('do_not_narrate_or_imply_broadcast_or_episode_end=1');
-    lines.push('scene_segment_mission_vote_or_player_departure_completion_does_not_authorize_episode_end=1');
-    lines.push('broadcast_end_boundary_applies_to=broadcast_prose+COMMUNITY+Knowledge');
+    lines.push('mode_b_broadcast_session_state=OPEN;broadcast_end_authority=DENIED');
+    lines.push('mode_b_do_not_end_broadcast_or_episode_before_B_END=1');
   } else if (endAuthority.authority === 'ALLOWED') {
-    lines.push('broadcast_session_state=ENDING');
-    lines.push('broadcast_end_authority=ALLOWED');
-    lines.push('episode_end_authority=ALLOWED');
-    lines.push('broadcast_end_basis=explicit_B_END_lifecycle');
+    lines.push('mode_b_broadcast_session_state=ENDING;broadcast_end_authority=ALLOWED');
   }
   if (p.mode === 'C') lines.push('mode_c_after_frame=COMMUNITY_immediately;no_intent_analysis_narrative_action_or_dialogue_before_first_COMMUNITY=1');
   const currentTimelineAnchor = p.narrativeCurrentTimeFloor || p.narrativeTimestampPrevious || null;
   if (!/^B_/.test(String(p.mode || '')) && currentTimelineAnchor) {
-    lines.push(`current_timeline_anchor=${currentTimelineAnchor}`);
-    lines.push('current_timeline_authority=1;historical_context_reference_only=1;explicit_user_requested_past_scene_or_flashback_may_depart=1');
-    lines.push('current_character_age_and_status_follow_current_timeline=1;past_event_age_or_status_not_current=1');
+    lines.push(`narrative_current_timeline_anchor=${currentTimelineAnchor};current_timeline_authority=1;explicit_past_scene_or_flashback_may_depart=1`);
   }
   if (p.mode === 'C' && (p.postBEndClockDisposition === 'APPLIED' || p.postBEndClockDisposition === 'ALREADY_SATISFIED')) {
-    lines.push(`post_b_end_current_time_floor=${p.postBEndClockFloor || currentTimelineAnchor}`);
-    lines.push(`post_b_end_clock_handoff=${p.postBEndClockDisposition}`);
-    lines.push('post_b_end_floor_is_current_frame_minimum_only=1;broadcast_airtime_is_not_depicted_event_time=1');
-    lines.push('explicit_user_requested_past_scene_or_flashback_may_predate_post_b_end_floor=1');
+    lines.push(`mode_c_post_b_end_current_time_floor=${p.postBEndClockFloor || currentTimelineAnchor};handoff=${p.postBEndClockDisposition};explicit_past_scene_may_predate=1`);
   }
   if (!/^B_/.test(String(p.mode || ''))) {
-    lines.push('narrative_tail_time_contract=1;current_scene_time_advancement_requires_canonical_timestamp_line=1');
-    lines.push('terminal_current_time_must_be_explicit_when_changed_from_frame=1;do_not_leave_current_time_advancement_only_in_prose=1');
-    lines.push('user_stated_later_current_or_end_time_must_be_rendered_as_current_canonical_timestamp=1');
+    lines.push('narrative_tail_time_contract=1;emit_canonical_timestamp_line_when_current_scene_time_advances=1');
   }
   if (!/^B_/.test(String(p.mode || '')) && p.narrativeProgressionActive) {
     lines.push('timestamp_semantics=current_narrative_time');
@@ -4620,27 +4599,18 @@ function compileConditionalGuidance(s, p, communityExpected) {
     }
   }
   if (/^B_/.test(String(p.mode || ''))) {
-    lines.push('mode_b_timestamp_semantics=broadcast_airtime');
-    lines.push('mode_b_timestamp_is_not=depicted_scene_or_event_time');
-    lines.push('broadcast_airtime_progression=advance_only_by_elapsed_program_runtime');
-    lines.push('depicted_scene_time_may_jump_hours_or_days_without_copying_that_jump_to_broadcast_airtime=1');
-    lines.push(`broadcast_airtime_previous=${p.broadcastAirtimePrevious || 'unknown'}`);
-    lines.push(`broadcast_airtime_start=${p.broadcastAirtimeStart || 'unknown'}`);
-    if (p.broadcastAirtimePrevious) lines.push('broadcast_airtime_must_not_precede_previous=1');
+    lines.push('mode_b_timestamp_semantics=broadcast_airtime_not_depicted_scene_time;broadcast_airtime_progression=advance_only_by_elapsed_program_runtime');
     const elapsed = time.elapsedMinutes(p.broadcastAirtimeStart, p.broadcastAirtimePrevious);
-    if (elapsed != null && elapsed >= 0) lines.push(`broadcast_airtime_elapsed_program_minutes=${elapsed}`);
+    const elapsedPart = elapsed != null && elapsed >= 0 ? `;elapsed_minutes=${elapsed}` : '';
+    const floorPart = p.broadcastAirtimePrevious ? ';must_not_precede_previous=1' : '';
+    lines.push(`broadcast_airtime_previous=${p.broadcastAirtimePrevious || 'unknown'};start=${p.broadcastAirtimeStart || 'unknown'}${elapsedPart}${floorPart}`);
     if (p.mode === 'B_END') {
-      lines.push('broadcast_end_closure_contract=1;broadcast_end_always_emit_terminal_canonical_timestamp_line=1');
-      lines.push('broadcast_terminal_timestamp_means_final_current_broadcast_airtime=1;do_not_leave_broadcast_end_time_only_in_prose=1');
+      lines.push('mode_b_end_closure_contract=1;emit_terminal_canonical_broadcast_airtime_line=1');
     }
   }
   if (p.templateRecurrenceRepeated) {
-    lines.push('request_template_recurs_from_prior_history=1');
-    lines.push(`request_template_mode_family=${p.templateRecurrenceModeFamily || recurrence.modeFamily(p.mode)}`);
-    lines.push('prior_answer_is_not_a_content_template=1');
-    lines.push('preserve_requested_fields_and_output_contract=1');
-    lines.push('reevaluate_current_event_and_current_context_before_choosing_emphasis_reactions_and_wording=1');
-    lines.push('do_not_mechanically_reuse_prior_answer_composition_or_wording=1');
+    lines.push(`request_template_recurs_from_prior_history=1;mode_family=${p.templateRecurrenceModeFamily || recurrence.modeFamily(p.mode)};prior_answer_is_not_a_content_template=1`);
+    lines.push('reevaluate_current_event_and_context_without_reusing_prior_wording=1');
   }
   if (p.summaryScope === 'ANNUAL_ONLY' && Number.isInteger(Number(p.summaryTargetYear))) {
     lines.push('summary_scope=ANNUAL_ONLY');
@@ -4696,12 +4666,8 @@ function compileConditionalGuidance(s, p, communityExpected) {
       lines.push('mode_b_community_reaction_freedom=opinion_joke_speculation_past_context_tone_emphasis_free');
     }
     if (p.mode === 'B_END') {
-      lines.push('b_end_output_order=broadcast_prose_then_scene_community_then_episode_community');
-      lines.push('b_end_communities_must_be_contiguous_at_end=1');
-      lines.push('b_end_platform_groups_required=6_distinct_across_blocks');
-      lines.push('b_end_cross_block_group_reuse_forbidden=1');
-      lines.push('b_end_block_shape=2_community_blocks_x_3_platform_sections_each');
-      lines.push('b_end_one_community_block_with_6_platform_sections_is_invalid=1');
+      lines.push('b_end_output_order=broadcast_prose_then_scene_community_then_episode_community;contiguous_at_end=1');
+      lines.push('b_end_block_shape=2_community_blocks_x_3_distinct_platform_sections_each;6_distinct_groups_total=1');
     }
     lines.push('knowledge_after_last_community=1');
   }
@@ -6663,7 +6629,7 @@ SimCore.define("runtime-telemetry", function (require, module, exports) {
 const KEY = '__SIMCORE_TELEMETRY_HANDOFF_V1__';
 const SESSION_KEY = '__SIMCORE_TELEMETRY_HANDOFF_SESSION_V1__';
 const HOST_LOCAL_KEY = '__SIMCORE_TELEMETRY_HANDOFF_HOST_LOCAL_V1__';
-const HOST_COMPAT_VERSION = '0.70.13';
+const HOST_COMPAT_VERSION = '0.70.14';
 const MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_SESSION_CHARS = 16384;
 const MAX_SERIALIZED_CHARS = 16384;
@@ -9572,27 +9538,27 @@ module.exports = { cachePosture, cadence, topology, cacheIntegrity, breakInfo, c
   }
 
   const OPERATOR_RELEASE_CARD = Object.freeze({
-    version: '0.70.13',
-    name: 'Community Output Source Primacy',
-    scenario: '07013_COMMUNITY_OUTPUT_SOURCE_PRIMACY_REAL_LONG_CHAT',
+    version: '0.70.14',
+    name: 'Prompt & Evidence Shackle Diet',
+    scenario: '07014_PROMPT_EVIDENCE_SHACKLE_DIET_REAL_LONG_CHAT',
     validation: 'PENDING_REAL_LONG_CHAT',
     summary: Object.freeze([
-      '모드 B와 체인 모드 C(모드 A→C, 모드 B→C, 단독 [커뮤니티] 포함)의 커뮤니티 1순위 반응 근거를 유저 인풋 원문이 아닌 구체화된 아웃풋으로 전환',
-      '기존 Short-C의 인풋 외 구체화 디테일 생략 족쇄(outside_root_specifics_omit 등)를 해제하고 의견·드립·추측·과거 서사 언급 자유를 명시',
-      '같은/유사한 인풋을 다른 흐름에서 재사용할 때 과거 커뮤니티 답변을 재탕하지 못하게 하는 핵심 가드는 그대로 유지',
-      'PROMPT_COMPILER_VERSION 4 → 5(volatile 조건부 지시만 변경), 공용 캐시 prefix·모듈·저장 스키마·공개 업데이트 채널은 모두 유지',
+      '공용 Current Task Primacy를 완료된 특수 포맷/과제 반복 방지 1줄로 슬림화하고 직전 아웃풋 격하 문구 제거',
+      '모드 C evidence XML 태그를 구체화된 아웃풋 단독 우선(SOURCE_ONLY)으로 전환하고 유저 인풋 단독 강조(ROOT_ONLY) 폴백 제거',
+      '방송 중 급엔딩 방지 7줄을 핵심 2줄로 다이어트(급엔딩 차단 자체는 유지)',
+      '타임라인·방송 송출 시각·B_END 배치·반복 요청 중복 잔소리를 전반적으로 축소해 모델 자유도와 문장 호흡 개선',
     ]),
     checks: Object.freeze([
-      '업데이트 카드에서 Version 0.70.13 · Community Output Source Primacy · 현재 scenario/validation을 확인',
-      '모드 B 턴에서 <COMMUNITY>가 유저 인풋 문구 복붙이 아니라 바로 위 구체화된 방송 화면 아웃풋(대사·장면·디테일)에 반응하는지 확인',
-      '모드 A→모드 C 및 모드 B→모드 C(단독 [커뮤니티] 포함)에서 직전 구체화된 아웃풋의 디테일에 자유롭게 반응하는지 확인',
-      '같은 짧은 [커뮤니티] 요청을 전혀 다른 새 흐름에서 반복할 때 과거 커뮤니티 답변을 재탕하지 않는지 확인',
+      '업데이트 카드에서 Version 0.70.14 · Prompt & Evidence Shackle Diet · 현재 scenario/validation을 확인',
+      '모드 A에서 짧은 대사/반응만 쳤을 때 직전 아웃풋 흐름이 자연스럽게 이어지면서 완료된 특수 포맷은 반복하지 않는지 확인',
+      '모드 B 진행 중 코너 마무리·커뮤니티 감상이 자연스러우면서 [방송 종료] 전 급엔딩은 발생하지 않는지 확인',
+      '모드 A/B → 모드 C에서 아웃풋 디테일 반응과 과거 커뮤니티 답변 재탕 방지가 함께 유지되는지 확인',
       '이상 징후가 있으면 다음 acceptance로 진행하지 말고 현재 증거를 보존한 뒤 WATCH / DEFER / FIX / BLOCKER로 분류',
     ]),
     recent: Object.freeze([
+      Object.freeze({ version: '0.70.14', name: 'Prompt & Evidence Shackle Diet', bullets: Object.freeze(['Current Task Primacy & prompt repetition diet', 'Mode C SOURCE_ONLY evidence fencing (no ROOT_ONLY fallback)']) }),
       Object.freeze({ version: '0.70.13', name: 'Community Output Source Primacy', bullets: Object.freeze(['concretized output primary for Mode B/C community', 'Short-C detail-omit shackle removal while preserving anti-reuse']) }),
       Object.freeze({ version: '0.70.12', name: 'Public Update Channel Cutover', bullets: Object.freeze(['update.myang.link public channel', 'raw GitHub update dependency removal']) }),
-      Object.freeze({ version: '0.70.11', name: 'Operator Release Card Metadata Repair', bullets: Object.freeze(['release-local operator-card body convergence', 'version/name/scenario/summary/checks drift regression']) }),
     ]),
   });
 
@@ -9608,7 +9574,7 @@ module.exports = { cachePosture, cadence, topology, cacheIntegrity, breakInfo, c
 <div style="font-weight:700;margin:8px 0 5px">실전 확인</div>
 <ol style="margin:7px 0 10px 18px;padding:0">${checks}</ol>
 <div style="font-weight:700;margin:8px 0 5px">중지 조건</div>
-<div>카드 identity/body 불일치, 과거 커뮤니티 답변 재탕 재발, 예상 밖 storage/network/timer/schema 변화 또는 latest/install 불일치가 보이면 <b>다음 acceptance로 진행하지 말고 현재 진단을 먼저 보존</b></div>
+<div>카드 identity/body 불일치, 완료 특수 포맷 복붙·급엔딩·과거 답변 재탕 재발, 예상 밖 storage/network/timer/schema 변화 또는 latest/install 불일치가 보이면 <b>다음 acceptance로 진행하지 말고 현재 진단을 먼저 보존</b></div>
 <div style="font-weight:700;margin:10px 0 5px">이번 버전 실험</div><div><code>${escapeHtml(card.scenario)}</code> · <code>${escapeHtml(card.validation)}</code></div>
 <div style="font-weight:700;margin:10px 0 5px">최근 업데이트</div>
 <ul style="margin:0 0 0 18px;padding:0">${recent}</ul>
