@@ -4,14 +4,14 @@
   "authority": "DERIVED_PUBLICATION_ONLY",
   "sourceRepository": "hanmiyoo10-alt/nyang",
   "sourceRefs": {
-    "main": "d9a222c2ee9fe4d7d66ad44bed88c32f34c642b8",
+    "main": "b1844a8e59b9fa5a80e15feeabb84d15ed4fe1d4",
     "release-simcore": "062624ec2652f9ef18269f37532976850d1c8e44",
     "release-usage-dashboard": "33305c711c62997d55e6c7f1ac96a1756e2e12f3"
   },
   "files": [
     {
       "sourceRef": "main",
-      "sourceCommit": "d9a222c2ee9fe4d7d66ad44bed88c32f34c642b8",
+      "sourceCommit": "b1844a8e59b9fa5a80e15feeabb84d15ed4fe1d4",
       "sourcePath": "local/termux/00-update-local-stack",
       "publicPath": "artifacts/termux/00-update-local-stack",
       "mode": "100644",
@@ -20,7 +20,7 @@
     },
     {
       "sourceRef": "main",
-      "sourceCommit": "d9a222c2ee9fe4d7d66ad44bed88c32f34c642b8",
+      "sourceCommit": "b1844a8e59b9fa5a80e15feeabb84d15ed4fe1d4",
       "sourcePath": "local/termux/10-start-local-stack",
       "publicPath": "artifacts/termux/10-start-local-stack",
       "mode": "100755",
