@@ -1,6 +1,6 @@
 //@name simcore
 //@api 3.0
-//@version 0.70.12
+//@version 0.70.13
 //@display-name SimCore
 //@update-url https://update.myang.link/simcore/latest.js
 //@link https://github.com/hanmiyoo10-alt/-/tree/main/plugins/simcore SimCore Update Channel
@@ -30,6 +30,12 @@
 // - Prompt: cache-aware runtime prompt compilation/serialization only; does not own semantic state
 // - Session: thin orchestrator; delegates prompt serialization to Prompt
 // - OPS: performance helpers/diagnostic formatting only
+//
+// v0.70.13 Community Output Source Primacy:
+// - Shifts Mode C (Short-C and chained Mode C after Mode A/B) community reaction guidance so concretized assistant output (CURRENT_SOURCE_EVIDENCE / current lineage rendered output) is the primary reaction source instead of raw user-input phrasing
+// - Removes restrictive root-only detail omission clamps (outside_root_specifics_omit=1, requires_current_root_support, rendered_context_only_when_conflicting_with_root=1) while preserving current-lineage anchoring and prior-similar-answer anti-reuse guards
+// - Adds lightweight positive Mode B community guidance so <COMMUNITY> reacts primarily to the concretized broadcast prose rendered above rather than echoing raw input summaries, keeping opinions, jokes, speculation and past-context callbacks free
+// - Advances PROMPT_COMPILER_VERSION 4 -> 5 in the volatile conditional Prompt tier only; compileStableContract(), module topology, require graph, Evidence/Lineage/Handoff/Structure/Store schemas, runtime-cache and latest/install byte identity remain unchanged
 //
 // v0.70.12 Public Update Channel Cutover:
 // - Moves the public plugin update channel from anonymous raw GitHub delivery to the already LIVE_PROVEN update.myang.link SimCore endpoint
@@ -783,7 +789,7 @@
 // - Per-platform-family reaction history remains shared across B/C
 // - <Knowledge> remains the final output block after all COMMUNITY blocks
 
-const SIMCORE_RUNTIME_VERSION = '0.70.12';
+const SIMCORE_RUNTIME_VERSION = '0.70.13';
 const SIMCORE_LOG_PREFIX = `[simcore/v${SIMCORE_RUNTIME_VERSION}]`;
 
 const SimCore = (() => {
@@ -4500,7 +4506,7 @@ const lifecycle = require('./lifecycle');
 const time = require('./time');
 const recurrence = require('./recurrence');
 
-const PROMPT_COMPILER_VERSION = 4;
+const PROMPT_COMPILER_VERSION = 5;
 
 function compileStableContract() {
   return [
@@ -4661,24 +4667,21 @@ function compileConditionalGuidance(s, p, communityExpected) {
     lines.push('summary_scope_authority_over_recurrence_factual_content=1;recurrence_is_structure_style_guidance_only=1');
     lines.push('reevaluate_summary_facts_from_current_target_scope=1');
   }
-  if (p.mode === 'C' && p.communitySourceHandoffEligible) {
-    const sourceRootMode = p.communitySourceHandoffRootMode || 'unknown';
-    const sourceRootIndex = Number.isInteger(Number(p.communitySourceHandoffRootIndex)) && Number(p.communitySourceHandoffRootIndex) >= 0
-      ? Number(p.communitySourceHandoffRootIndex)
+  if (p.mode === 'C' && (p.communitySourceHandoffEligible || p.requestLineageSourceKind === 'CHAIN')) {
+    const sourceRootMode = p.communitySourceHandoffRootMode || p.requestLineageRootMode || 'unknown';
+    const rawRootIndex = p.communitySourceHandoffEligible ? p.communitySourceHandoffRootIndex : p.requestLineageRootIndex;
+    const sourceRootIndex = Number.isInteger(Number(rawRootIndex)) && Number(rawRootIndex) >= 0
+      ? Number(rawRootIndex)
       : 'unknown';
     lines.push('short_community_request_context_is_current_lineage=1');
-    lines.push('short_community_source_selector=current_lineage_root_turn');
+    lines.push('short_community_source_selector=current_lineage_rendered_output');
     lines.push(`short_community_source_root_mode=${sourceRootMode}`);
     lines.push(`short_community_source_root_index=${sourceRootIndex}`);
-    lines.push('short_community_source_is_authoritative=1');
-    lines.push('current_root_evidence=CURRENT_ROOT_EVIDENCE_when_present;root_explicit_facts_highest_authority=1');
-    lines.push('current_source_evidence=CURRENT_SOURCE_EVIDENCE_when_present;rendered_context_only_when_conflicting_with_root=1');
-    lines.push('event_fact_precedence=CURRENT_ROOT_EVIDENCE>current_lineage_root>CURRENT_SOURCE_EVIDENCE>prior_similar_history');
+    lines.push('current_source_evidence=CURRENT_SOURCE_EVIDENCE_or_current_lineage_rendered_assistant_output;primary_reaction_source=1;react_to_concretized_scene_dialogue_and_details_not_raw_input_summary=1');
+    lines.push('current_root_evidence=CURRENT_ROOT_EVIDENCE_when_present;turn_anchor_and_fallback_only_if_rendered_output_absent_or_directly_conflicting=1');
+    lines.push('event_fact_precedence=CURRENT_SOURCE_EVIDENCE>current_lineage_rendered_output>CURRENT_ROOT_EVIDENCE>prior_similar_history');
     lines.push('do_not_substitute_prior_similar_source_or_prior_community_answer=1');
-    lines.push('source_event_identity_and_facts=current_root_first;do_not_import_prior_similar_event_details=1');
-    lines.push('abstract_generalization_from_current_root_allowed=1;stable_character_world_background_allowed_as_context_not_event_evidence=1;reaction_opinion_joke_tone_emphasis_free=1');
-    lines.push('specific_event_example_scene_action_item_quote_or_outcome_requires_current_root_support;CURRENT_SOURCE_EVIDENCE_may_support_only_nonconflicting_rendered_details=1;outside_root_specifics_omit=1');
-    lines.push('outside_root_specific_event_evidence_only_if_current_user_explicitly_requests_prior_events_history_comparison_or_retrospective=1;boundary_applies_title_body_comments_descriptions_Knowledge=1');
+    lines.push('short_community_reaction_freedom=opinion_joke_speculation_past_context_tone_emphasis_free');
     if (p.communitySourceHandoffNewSource) {
       lines.push(`short_community_request_reused_with_new_source=${sourceRootMode}`);
       lines.push('derive_reaction_from_current_source_not_prior_answer=1');
@@ -4687,7 +4690,11 @@ function compileConditionalGuidance(s, p, communityExpected) {
   if (communityExpected > 0) {
     lines.push('platform_groups_required=3_distinct');
     lines.push('platform_group_reuse_forbidden=1');
-    if (/^B_/.test(p.mode)) lines.push('community_placement=after_broadcast_prose');
+    if (/^B_/.test(p.mode)) {
+      lines.push('community_placement=after_broadcast_prose');
+      lines.push('mode_b_community_primary_source=rendered_broadcast_prose_above;react_to_concretized_broadcast_scene_dialogue_and_details_not_raw_input_summary=1');
+      lines.push('mode_b_community_reaction_freedom=opinion_joke_speculation_past_context_tone_emphasis_free');
+    }
     if (p.mode === 'B_END') {
       lines.push('b_end_output_order=broadcast_prose_then_scene_community_then_episode_community');
       lines.push('b_end_communities_must_be_contiguous_at_end=1');
@@ -6656,7 +6663,7 @@ SimCore.define("runtime-telemetry", function (require, module, exports) {
 const KEY = '__SIMCORE_TELEMETRY_HANDOFF_V1__';
 const SESSION_KEY = '__SIMCORE_TELEMETRY_HANDOFF_SESSION_V1__';
 const HOST_LOCAL_KEY = '__SIMCORE_TELEMETRY_HANDOFF_HOST_LOCAL_V1__';
-const HOST_COMPAT_VERSION = '0.70.12';
+const HOST_COMPAT_VERSION = '0.70.13';
 const MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_SESSION_CHARS = 16384;
 const MAX_SERIALIZED_CHARS = 16384;
@@ -9565,27 +9572,27 @@ module.exports = { cachePosture, cadence, topology, cacheIntegrity, breakInfo, c
   }
 
   const OPERATOR_RELEASE_CARD = Object.freeze({
-    version: '0.70.12',
-    name: 'Public Update Channel Cutover',
-    scenario: '07012_PUBLIC_UPDATE_CHANNEL_CUTOVER_REAL_LONG_CHAT',
+    version: '0.70.13',
+    name: 'Community Output Source Primacy',
+    scenario: '07013_COMMUNITY_OUTPUT_SOURCE_PRIMACY_REAL_LONG_CHAT',
     validation: 'PENDING_REAL_LONG_CHAT',
     summary: Object.freeze([
-      'SimCore 공개 업데이트 채널을 raw GitHub에서 LIVE_PROVEN update.myang.link/simcore/latest.js로 전환',
-      'release-simcore production authority와 latest/install byte identity는 그대로 유지',
-      'runtime module/state/storage/network/timer/provider/prompt 동작은 변경하지 않고 배포 경로만 독립화',
-      '공개 Cloudflare byte/Range/CORS/MIME 검증과 실제 업데이트 수용 확인 전에는 LIVE_PASS로 간주하지 않음',
+      '모드 B와 체인 모드 C(모드 A→C, 모드 B→C, 단독 [커뮤니티] 포함)의 커뮤니티 1순위 반응 근거를 유저 인풋 원문이 아닌 구체화된 아웃풋으로 전환',
+      '기존 Short-C의 인풋 외 구체화 디테일 생략 족쇄(outside_root_specifics_omit 등)를 해제하고 의견·드립·추측·과거 서사 언급 자유를 명시',
+      '같은/유사한 인풋을 다른 흐름에서 재사용할 때 과거 커뮤니티 답변을 재탕하지 못하게 하는 핵심 가드는 그대로 유지',
+      'PROMPT_COMPILER_VERSION 4 → 5(volatile 조건부 지시만 변경), 공용 캐시 prefix·모듈·저장 스키마·공개 업데이트 채널은 모두 유지',
     ]),
     checks: Object.freeze([
-      '업데이트 카드에서 Version 0.70.12 · Public Update Channel Cutover · 현재 scenario/validation을 확인',
-      'production plugin의 //@update-url이 https://update.myang.link/simcore/latest.js인지 확인',
-      '공개 latest/install이 새 release-simcore production bytes와 정확히 일치하고 기존 Range/CORS/MIME 계약을 유지하는지 확인',
-      '실제 클라이언트에서 새 공개 업데이트 채널을 통한 업데이트 수용 후 ordinary turn에서 기존 runtime 동작이 유지되는지 확인',
+      '업데이트 카드에서 Version 0.70.13 · Community Output Source Primacy · 현재 scenario/validation을 확인',
+      '모드 B 턴에서 <COMMUNITY>가 유저 인풋 문구 복붙이 아니라 바로 위 구체화된 방송 화면 아웃풋(대사·장면·디테일)에 반응하는지 확인',
+      '모드 A→모드 C 및 모드 B→모드 C(단독 [커뮤니티] 포함)에서 직전 구체화된 아웃풋의 디테일에 자유롭게 반응하는지 확인',
+      '같은 짧은 [커뮤니티] 요청을 전혀 다른 새 흐름에서 반복할 때 과거 커뮤니티 답변을 재탕하지 않는지 확인',
       '이상 징후가 있으면 다음 acceptance로 진행하지 말고 현재 증거를 보존한 뒤 WATCH / DEFER / FIX / BLOCKER로 분류',
     ]),
     recent: Object.freeze([
+      Object.freeze({ version: '0.70.13', name: 'Community Output Source Primacy', bullets: Object.freeze(['concretized output primary for Mode B/C community', 'Short-C detail-omit shackle removal while preserving anti-reuse']) }),
       Object.freeze({ version: '0.70.12', name: 'Public Update Channel Cutover', bullets: Object.freeze(['update.myang.link public channel', 'raw GitHub update dependency removal']) }),
       Object.freeze({ version: '0.70.11', name: 'Operator Release Card Metadata Repair', bullets: Object.freeze(['release-local operator-card body convergence', 'version/name/scenario/summary/checks drift regression']) }),
-      Object.freeze({ version: '0.70.10', name: 'Host-Local Telemetry Set Cost Attribution', bullets: Object.freeze(['Host acquire/set cost decomposition', 'bounded Host set ms/1K diagnostic attribution']) }),
     ]),
   });
 
@@ -9601,7 +9608,7 @@ module.exports = { cachePosture, cadence, topology, cacheIntegrity, breakInfo, c
 <div style="font-weight:700;margin:8px 0 5px">실전 확인</div>
 <ol style="margin:7px 0 10px 18px;padding:0">${checks}</ol>
 <div style="font-weight:700;margin:8px 0 5px">중지 조건</div>
-<div>카드 identity/body 불일치, ordinary-turn runtime regression, 예상 밖 storage/network/timer/schema 변화 또는 latest/install 불일치가 보이면 <b>다음 acceptance로 진행하지 말고 현재 진단을 먼저 보존</b></div>
+<div>카드 identity/body 불일치, 과거 커뮤니티 답변 재탕 재발, 예상 밖 storage/network/timer/schema 변화 또는 latest/install 불일치가 보이면 <b>다음 acceptance로 진행하지 말고 현재 진단을 먼저 보존</b></div>
 <div style="font-weight:700;margin:10px 0 5px">이번 버전 실험</div><div><code>${escapeHtml(card.scenario)}</code> · <code>${escapeHtml(card.validation)}</code></div>
 <div style="font-weight:700;margin:10px 0 5px">최근 업데이트</div>
 <ul style="margin:0 0 0 18px;padding:0">${recent}</ul>

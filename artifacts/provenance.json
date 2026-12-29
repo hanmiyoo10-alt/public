@@ -4,14 +4,14 @@
   "authority": "DERIVED_PUBLICATION_ONLY",
   "sourceRepository": "hanmiyoo10-alt/nyang",
   "sourceRefs": {
-    "main": "8eca24ed505fb2af6c795a6cec0da18d90a1f950",
-    "release-simcore": "678a4e1ae06bccbe87e1865eaf56d790bd87acc0",
+    "main": "482f67b1288058f1939ce58ac26c7159401e6bfc",
+    "release-simcore": "f432e9a169a2442e1eecc508167376bf5f8e8cb1",
     "release-usage-dashboard": "33305c711c62997d55e6c7f1ac96a1756e2e12f3"
   },
   "files": [
     {
       "sourceRef": "main",
-      "sourceCommit": "8eca24ed505fb2af6c795a6cec0da18d90a1f950",
+      "sourceCommit": "482f67b1288058f1939ce58ac26c7159401e6bfc",
       "sourcePath": "local/termux/00-update-local-stack",
       "publicPath": "artifacts/termux/00-update-local-stack",
       "mode": "100644",
@@ -20,7 +20,7 @@
     },
     {
       "sourceRef": "main",
-      "sourceCommit": "8eca24ed505fb2af6c795a6cec0da18d90a1f950",
+      "sourceCommit": "482f67b1288058f1939ce58ac26c7159401e6bfc",
       "sourcePath": "local/termux/10-start-local-stack",
       "publicPath": "artifacts/termux/10-start-local-stack",
       "mode": "100755",
@@ -29,21 +29,21 @@
     },
     {
       "sourceRef": "release-simcore",
-      "sourceCommit": "678a4e1ae06bccbe87e1865eaf56d790bd87acc0",
+      "sourceCommit": "f432e9a169a2442e1eecc508167376bf5f8e8cb1",
       "sourcePath": "plugins/simcore/latest.js",
       "publicPath": "artifacts/simcore/latest.js",
       "mode": "100644",
-      "size": 592700,
-      "sha256": "ebba88c815c0bcae93a93fd58d3d630d6d941e3329e1aca6f9c3b16b137cebc2"
+      "size": 594014,
+      "sha256": "198132ca13eb2a4b999dd11cd090db6ccd2179ae82ca2736f0b3c0e0193892d0"
     },
     {
       "sourceRef": "release-simcore",
-      "sourceCommit": "678a4e1ae06bccbe87e1865eaf56d790bd87acc0",
+      "sourceCommit": "f432e9a169a2442e1eecc508167376bf5f8e8cb1",
       "sourcePath": "plugins/simcore/install.js",
       "publicPath": "artifacts/simcore/install.js",
       "mode": "100644",
-      "size": 592700,
-      "sha256": "ebba88c815c0bcae93a93fd58d3d630d6d941e3329e1aca6f9c3b16b137cebc2"
+      "size": 594014,
+      "sha256": "198132ca13eb2a4b999dd11cd090db6ccd2179ae82ca2736f0b3c0e0193892d0"
     },
     {
       "sourceRef": "release-usage-dashboard",
